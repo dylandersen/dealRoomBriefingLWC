@@ -1,0 +1,264 @@
+<template>
+  <lightning-card>
+    <div slot="title">
+      <div class="custom-header">
+        <div class="icon-container">
+          <lightning-icon
+            icon-name="utility:case"
+            size="small"
+            class="header-icon"
+          ></lightning-icon>
+        </div>
+        <div class="title-container">
+          <h2 class="card-title">Deal Room Briefing</h2>
+          <div class="powered-by">Powered by <b>Agentforce</b></div>
+        </div>
+      </div>
+    </div>
+    <div slot="actions">
+      <template lwc:if={showRegenerateButton}>
+        <lightning-button
+          label="Regenerate"
+          title="Regenerate briefing"
+          onclick={handleRegenerate}
+          disabled={isLoading}
+          variant="neutral"
+          icon-name="utility:refresh"
+          class="action-button"
+        ></lightning-button>
+      </template>
+      <template lwc:else>
+        <lightning-button
+          label="Generate Briefing"
+          title="Generate deal briefing with AI"
+          onclick={handleGenerate}
+          disabled={isLoading}
+          variant="neutral"
+          class="action-button"
+        ></lightning-button>
+      </template>
+    </div>
+
+    <div class="card-body">
+
+      <!-- Loading State -->
+      <template lwc:if={isLoading}>
+        <div class="loading-container">
+          <img src={agentforceIcon} alt="Agentforce" class="agentforce-icon" />
+          <p class="loading-text">{currentLoadingMessage}</p>
+        </div>
+      </template>
+
+      <!-- Empty State -->
+      <template lwc:if={showEmptyState}>
+        <div class="empty-state">
+          <div class="empty-state-icon">
+            <lightning-icon icon-name="utility:case" size="small" class="empty-icon"></lightning-icon>
+          </div>
+          <p class="empty-state-title">No Briefing Yet</p>
+          <p class="empty-state-sub">Click <b>Generate Briefing</b> to create an AI-powered deal dossier from all activity on this opportunity.</p>
+        </div>
+      </template>
+
+      <!-- Error State -->
+      <template lwc:if={hasError}>
+        <div class="error-banner">
+          <lightning-icon icon-name="utility:error" size="x-small" class="error-icon"></lightning-icon>
+          <span class="error-text">{errorMessage}</span>
+        </div>
+      </template>
+
+      <!-- Briefing Content -->
+      <template lwc:if={hasData}>
+
+        <!-- Generated date badge -->
+        <template lwc:if={data.generatedDate}>
+          <div class="generated-badge-row">
+            <span class="generated-badge">
+              <lightning-icon icon-name="utility:clock" size="xx-small" class="badge-icon"></lightning-icon>
+              Generated {data.generatedDate}
+            </span>
+          </div>
+        </template>
+
+        <!-- Deal Stats Bar -->
+        <template lwc:if={data.dealStats}>
+          <div class="stats-bar">
+            <template lwc:if={data.dealStats.daysToClose}>
+              <div class="stat-pill">
+                <span class="stat-value">{data.dealStats.daysToClose}</span>
+                <span class="stat-label">days to close</span>
+              </div>
+            </template>
+            <template lwc:if={data.dealStats.totalTouchpoints}>
+              <div class="stat-pill">
+                <span class="stat-value">{data.dealStats.totalTouchpoints}</span>
+                <span class="stat-label">touchpoints</span>
+              </div>
+            </template>
+            <template lwc:if={formattedDealValue}>
+              <div class="stat-pill stat-pill-accent">
+                <span class="stat-value">{formattedDealValue}</span>
+                <span class="stat-label">deal value</span>
+              </div>
+            </template>
+            <template lwc:if={data.dealStats.primaryChannel}>
+              <div class="stat-pill">
+                <span class="stat-value">{data.dealStats.primaryChannel}</span>
+                <span class="stat-label">primary channel</span>
+              </div>
+            </template>
+            <template lwc:if={data.dealStats.closeDate}>
+              <div class="stat-pill">
+                <span class="stat-value">{data.dealStats.closeDate}</span>
+                <span class="stat-label">close date</span>
+              </div>
+            </template>
+          </div>
+        </template>
+
+        <!-- Key Contacts -->
+        <template lwc:if={hasKeyContacts}>
+          <div class="contacts-row">
+            <span class="contacts-label">KEY CONTACTS</span>
+            <div class="contacts-pills">
+              <template for:each={data.keyContacts} for:item="contact">
+                <span key={contact.name} class={contact.sentimentClass}>
+                  <span class="contact-name">{contact.name}</span>
+                  <template lwc:if={contact.title}>
+                    <span class="contact-title">{contact.title}</span>
+                  </template>
+                  <template lwc:if={contact.role}>
+                    <span class="contact-role">{contact.role}</span>
+                  </template>
+                </span>
+              </template>
+            </div>
+          </div>
+        </template>
+
+        <!-- Two-column: Timeline + Briefing Sections -->
+        <div class="briefing-layout">
+
+          <!-- LEFT: Timeline -->
+          <template lwc:if={hasTimeline}>
+            <div class="col-timeline">
+              <div class="section-header">
+                <lightning-icon icon-name="utility:date_time" size="xx-small" class="section-header-icon timeline-color"></lightning-icon>
+                <span class="section-title">DEAL TIMELINE</span>
+              </div>
+              <div class="timeline-track">
+                <template for:each={data.timeline} for:item="entry">
+                  <div key={entry.title} class={entry.nodeClass}>
+                    <div class="tl-node"></div>
+                    <div class="tl-content">
+                      <div class="tl-header">
+                        <span class="tl-date">{entry.entryDate}</span>
+                        <span class={entry.typeClass}>{entry.entryType}</span>
+                      </div>
+                      <p class="tl-title">{entry.title}</p>
+                      <template lwc:if={entry.summary}>
+                        <p class="tl-summary">{entry.summary}</p>
+                      </template>
+                    </div>
+                  </div>
+                </template>
+              </div>
+            </div>
+          </template>
+
+          <!-- RIGHT: Briefing Sections -->
+          <div class="col-briefing">
+
+            <!-- Narrative -->
+            <template lwc:if={data.narrative}>
+              <div class="briefing-section">
+                <div class="section-header">
+                  <lightning-icon icon-name="utility:text" size="xx-small" class="section-header-icon narrative-color"></lightning-icon>
+                  <span class="section-title">THE DEAL NARRATIVE</span>
+                </div>
+                <p class="narrative-text">{data.narrative}</p>
+              </div>
+            </template>
+
+            <!-- Objections & Resolutions -->
+            <template lwc:if={hasObjections}>
+              <div class="briefing-section">
+                <div class="section-header">
+                  <lightning-icon icon-name="utility:warning" size="xx-small" class="section-header-icon objection-color"></lightning-icon>
+                  <span class="section-title">OBJECTIONS &amp; RESOLUTIONS</span>
+                </div>
+                <div class="objections-list">
+                  <template for:each={data.objections} for:item="obj">
+                    <div key={obj.objection} class="objection-card">
+                      <div class="objection-header">
+                        <span class="objection-marker"></span>
+                        <span class="objection-text">{obj.objection}</span>
+                      </div>
+                      <div class="resolution-row">
+                        <span class="resolution-arrow"></span>
+                        <span class="resolution-text">{obj.resolution}</span>
+                      </div>
+                      <template lwc:if={obj.raisedBy}>
+                        <span class="raised-by">Raised by {obj.raisedBy}</span>
+                      </template>
+                    </div>
+                  </template>
+                </div>
+              </div>
+            </template>
+
+            <!-- Commercial Terms -->
+            <template lwc:if={hasCommercialTerms}>
+              <div class="briefing-section">
+                <div class="section-header">
+                  <lightning-icon icon-name="utility:currency" size="xx-small" class="section-header-icon terms-color"></lightning-icon>
+                  <span class="section-title">COMMERCIAL TERMS</span>
+                </div>
+                <div class="terms-grid">
+                  <template for:each={data.commercialTerms} for:item="term">
+                    <div key={term.term} class="term-row">
+                      <span class="term-label">{term.term}</span>
+                      <span class="term-value">{term.detail}</span>
+                    </div>
+                  </template>
+                </div>
+              </div>
+            </template>
+
+            <!-- Playbook -->
+            <template lwc:if={hasPlaybook}>
+              <div class="briefing-section">
+                <div class="section-header">
+                  <lightning-icon icon-name="utility:strategy" size="xx-small" class="section-header-icon playbook-color"></lightning-icon>
+                  <span class="section-title">PLAYBOOK</span>
+                </div>
+                <div class="playbook-list">
+                  <template for:each={indexedPlaybook} for:item="item">
+                    <div key={item.recommendation} class="playbook-card">
+                      <span class="playbook-number">{item.index}</span>
+                      <div class="playbook-content">
+                        <p class="playbook-rec">{item.recommendation}</p>
+                        <template lwc:if={item.rationale}>
+                          <p class="playbook-rationale">{item.rationale}</p>
+                        </template>
+                      </div>
+                    </div>
+                  </template>
+                </div>
+              </div>
+            </template>
+
+          </div>
+        </div>
+
+        <!-- Footer Disclaimer -->
+        <div class="footer-disclaimer">
+          <lightning-icon icon-name="utility:info" size="xx-small" class="disclaimer-icon"></lightning-icon>
+          <span class="disclaimer-text">AI-generated briefing. Review for accuracy before using in deal strategy.</span>
+        </div>
+      </template>
+
+    </div>
+  </lightning-card>
+</template>
